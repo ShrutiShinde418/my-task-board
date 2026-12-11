@@ -81,7 +81,7 @@ describe("Integration testcases for tasks controller", function () {
         assert.equal(response.body.error.message, "Authentication failed");
       });
 
-      it("should fail to create a task when cookie containing the token is expired", async () => {
+      it("should fail to create a task when cookie containing the token cannot be decrypted by the key", async () => {
         const requestBody = {
           name: "svojsfvspvksvpkvkf",
           description: "dmvkdmfvdfmf",
@@ -94,6 +94,32 @@ describe("Integration testcases for tasks controller", function () {
           .set(
             "Cookie",
             `auth_session=ciaGoZ+FjeSzjiqmk1no0FcSU/a3q4XlI3p9P4zU/OM+7Eg7yKzDMGkCueyl9qIq4RpYtdSeeH1F5fCaGwtbEqAdaR1LJ/RPdT/sd/XK+Xn1GrBw0wHjN9w/Plhg/3wdUweTom9yYwr9d98lWx0ydVZduTZefgw6w0q26GTryh7rN/e5xu2eGk6CKQpTGs/wO08wc3SycXZL5YByHf6QskeYuu26zANv/meFiwV0MQrmTApsaGgc+VUXVfEwxLgY6iB10jv007HuRtfCH9EShjATdT7ElB84/lzglU73vZSyn1WjfXTj194NoWk7V4w=`,
+          )
+          .send(requestBody);
+
+        assert.equal(response.status, 400);
+        assert.isNotNull(response.body);
+        assert.equal(response.body.success, false);
+        assert.exists(response.body.error);
+        assert.notExists(response.body.error.name);
+        assert.notExists(response.body.error.name);
+        assert.equal(response.body.error.code, 422);
+        assert.equal(response.body.error.message, "Data validation failed");
+      });
+
+      it("should fail to create a task when cookie containing the token is expired", async () => {
+        const requestBody = {
+          name: "svojsfvspvksvpkvkf",
+          description: "dmvkdmfvdfmf",
+          boardId: "6934806d5785f87b8cf40225",
+        };
+
+        const response = await request(app)
+          .post("/api/tasks/create")
+          .set("Content-Type", "application/json")
+          .set(
+            "Cookie",
+            `auth_session=25cd72be0950fcba8009705b:4d483cd487c89657ec3d6efd9fce8471:01cdcb1951a37538942be7da0803deb8bfb1d61b5d0677d6395cc926311d157f6a35091b6e5fe4df6291e26e03db07146e60c67f1a5a008483f9c375556b3ffa30c081c392bdce639de0a2d771898ffac371e8e8360f287cce906eff6ffc7f3523bb76d28668fd49745df7c152827409ae7ca0eaea883e17ff525db20c03b2e1530bf9a6538df4a14706943b67b5b7e45c665c5f8699bc65c6b717df76fdb8837b943bec884c396c637f804a69394a9aaadc5e71d3a8e0b5675ba8db09929569dc0e3e659e0b7d3c4cca9bc800b59f52a356d30d7f4721c49ef4554a7b40740a6e36ee7f06a73bda658684154051d2bb4bf0f7388c19e0587ccb956a92546643fa97c3f1c31a57d36c58c6956ab48631225fbad943f82958c48b1345ea2f2c8d7fe085eee2a22ce14993d506f31c984388818fbee78245e0c5201092c67bb94c10`,
           )
           .send(requestBody);
 
@@ -564,7 +590,7 @@ describe("Integration testcases for tasks controller", function () {
         assert.equal(response.body.error.message, "Authentication failed");
       });
 
-      it("should fail to update a task when cookie containing the token is expired", async () => {
+      it("should fail to update a task when cookie containing the token cannot be decrypted by the key", async () => {
         const requestBody = {
           name: "svojsfvspvksvpkvkf",
           description: "dmvkdmfvdfmf",
@@ -577,6 +603,31 @@ describe("Integration testcases for tasks controller", function () {
           .set(
             "Cookie",
             `auth_session=ciaGoZ+FjeSzjiqmk1no0FcSU/a3q4XlI3p9P4zU/OM+7Eg7yKzDMGkCueyl9qIq4RpYtdSeeH1F5fCaGwtbEqAdaR1LJ/RPdT/sd/XK+Xn1GrBw0wHjN9w/Plhg/3wdUweTom9yYwr9d98lWx0ydVZduTZefgw6w0q26GTryh7rN/e5xu2eGk6CKQpTGs/wO08wc3SycXZL5YByHf6QskeYuu26zANv/meFiwV0MQrmTApsaGgc+VUXVfEwxLgY6iB10jv007HuRtfCH9EShjATdT7ElB84/lzglU73vZSyn1WjfXTj194NoWk7V4w=`,
+          )
+          .send(requestBody);
+
+        assert.equal(response.status, 400);
+        assert.isNotNull(response.body);
+        assert.equal(response.body.success, false);
+        assert.exists(response.body.error);
+        assert.notExists(response.body.error.name);
+        assert.equal(response.body.error.code, 422);
+        assert.equal(response.body.error.message, "Data validation failed");
+      });
+
+      it("should fail to update a task when cookie containing the token is expired", async () => {
+        const requestBody = {
+          name: "svojsfvspvksvpkvkf",
+          description: "dmvkdmfvdfmf",
+          boardId: "6934806d5785f87b8cf40225",
+        };
+
+        const response = await request(app)
+          .put(`/api/tasks/${result.task._id}`)
+          .set("Content-Type", "application/json")
+          .set(
+            "Cookie",
+            `auth_session=25cd72be0950fcba8009705b:4d483cd487c89657ec3d6efd9fce8471:01cdcb1951a37538942be7da0803deb8bfb1d61b5d0677d6395cc926311d157f6a35091b6e5fe4df6291e26e03db07146e60c67f1a5a008483f9c375556b3ffa30c081c392bdce639de0a2d771898ffac371e8e8360f287cce906eff6ffc7f3523bb76d28668fd49745df7c152827409ae7ca0eaea883e17ff525db20c03b2e1530bf9a6538df4a14706943b67b5b7e45c665c5f8699bc65c6b717df76fdb8837b943bec884c396c637f804a69394a9aaadc5e71d3a8e0b5675ba8db09929569dc0e3e659e0b7d3c4cca9bc800b59f52a356d30d7f4721c49ef4554a7b40740a6e36ee7f06a73bda658684154051d2bb4bf0f7388c19e0587ccb956a92546643fa97c3f1c31a57d36c58c6956ab48631225fbad943f82958c48b1345ea2f2c8d7fe085eee2a22ce14993d506f31c984388818fbee78245e0c5201092c67bb94c10`,
           )
           .send(requestBody);
 

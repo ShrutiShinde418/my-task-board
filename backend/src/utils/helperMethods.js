@@ -1,59 +1,79 @@
 import crypto from "node:crypto";
-import { promisify } from "node:util";
 import { ZodError } from "zod";
 import ErrorResponse from "./errorResponse.js";
 import constants from "./constants.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
 import User from "../models/User.js";
+import Constants from "./constants.js";
 
-
-const pbkdf2 = promisify(crypto.pbkdf2);
-
-/**
- * Derives a 256-bit AES key from a password and salt using PBKDF2.
- */
-const deriveKey = async (password, salt) => {
-  return await pbkdf2(password, salt, 10000, 32, "sha256");
-};
+const ALGORITHM = "aes-256-gcm";
 
 /**
  * Encrypts data using AES-256-GCM.
  */
-export const encryptData = async function (data, password) {
-  const salt = crypto.randomBytes(16);
-  const iv = crypto.randomBytes(12);
-  const key = await deriveKey(password, salt);
+export const encryptData = async function (data, key, transactionID) {
+  try {
+    // Always generate a unique 12-byte Initialization Vector (IV) per encryption
+    logger.debug(`${transactionID} Encrypting data ${data}`);
 
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([
-    cipher.update(data, "utf8"),
-    cipher.final(),
-  ]);
-  const authTag = cipher.getAuthTag();
+    const secretKey = Buffer.from(key, "hex");
 
-  return Buffer.concat([salt, iv, authTag, ciphertext]).toString("base64");
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv(ALGORITHM, secretKey, iv);
+
+    const encrypted = Buffer.concat([
+      cipher.update(data, "utf8"),
+      cipher.final(),
+    ]);
+
+    // Get the authentication tag to verify data integrity upon decryption
+    const authTag = cipher.getAuthTag();
+
+    // Combine IV, authTag, and encrypted data into a single storable string
+    return `${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
+  } catch (error) {
+    logger.error(
+      `${transactionID} error occurred while decrypting data :: ${error.message}, ${JSON.string(error)}`,
+    );
+
+    throw new ErrorResponse(Constants.DATA_VALIDATION_FAILED, 422);
+  }
 };
 
 /**
  * Decrypts data using AES-256-GCM.
  */
-export const decryptData = async function (encryptedString, password) {
-  const combined = Buffer.from(encryptedString, "base64");
+export const decryptData = async function (
+  encryptedString,
+  key,
+  transactionID,
+) {
+  try {
+    logger.debug(`${transactionID} decrypting data :: ${encryptedString}`);
 
-  const salt = combined.subarray(0, 16);
-  const iv = combined.subarray(16, 28);
-  const authTag = combined.subarray(28, 44);
-  const ciphertext = combined.subarray(44);
+    const secretKey = Buffer.from(key, "hex");
+    const [ivHex, authTagHex, encryptedHex] = encryptedString.split(":");
 
-  const key = await deriveKey(password, salt);
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(authTag);
+    const iv = Buffer.from(ivHex, "hex");
+    const authTag = Buffer.from(authTagHex, "hex");
+    const encryptedText = Buffer.from(encryptedHex, "hex");
 
-  const decrypted = Buffer.concat([
-    decipher.update(ciphertext),
-    decipher.final(),
-  ]);
-  return decrypted.toString("utf8");
+    const decipher = crypto.createDecipheriv(ALGORITHM, secretKey, iv);
+    decipher.setAuthTag(authTag);
+
+    const decrypted = Buffer.concat([
+      decipher.update(encryptedText),
+      decipher.final(),
+    ]);
+
+    return decrypted.toString("utf8");
+  } catch (error) {
+    logger.error(
+      `${transactionID} error occurred while decrypting data :: ${error.message}, ${JSON.stringify(error)}`,
+    );
+
+    throw new ErrorResponse(Constants.DATA_VALIDATION_FAILED, 422);
+  }
 };
 
 /**
@@ -94,27 +114,27 @@ export const handleValidationErrors = (error) => {
 
 /**
  * Checks if the user with the given ID exists in the database.
- * 
+ *
  * @param {string} userId unique identifier of the user
- * 
+ *
  * @returns {Promise<User>} The user document if found
- * 
+ *
  * @throws {ErrorResponse} If the user does not exist
  */
 export const checkIfUserExists = async (userId) => {
   const transactionID = getTransactionIdFromAsyncStore();
 
-  logger.debug(`${transactionID} Checking if user with ID ${userId} exists in the DB`);
+  logger.debug(
+    `${transactionID} Checking if user with ID ${userId} exists in the DB`,
+  );
 
   const user = await User.findById(userId);
 
   if (!user) {
-    logger.error(
-      `${transactionID} User does not exist, so throwing error`,
-    );
+    logger.error(`${transactionID} User does not exist, so throwing error`);
 
     throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
   }
 
   return user;
-}
+};

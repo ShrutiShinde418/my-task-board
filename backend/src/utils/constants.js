@@ -12,4 +12,5 @@ export default Object.freeze({
   SOMETHING_WENT_WRONG: "Something went wrong",
   TOO_MANY_REQUESTS: "Too many requests, please try again later",
   NOT_AUTHORIZED: "Not authorized to perform this operation",
+  DATA_VALIDATION_FAILED: "Data validation failed",
 });

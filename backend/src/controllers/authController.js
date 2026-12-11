@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import { v4 } from "uuid";
 import { SignJWT } from "jose";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
 import constants from "../utils/constants.js";
@@ -10,7 +11,7 @@ import { objectIdRequestMapper } from "../models/objectIdRequestMapper.js";
 import Task from "../models/Task.js";
 import Board from "../models/Board.js";
 import { encryptData } from "../utils/helperMethods.js";
-import { getTransactionIdFromAsyncStore } from '../middlewares/startTransaction.js'
+import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
 
 /**
  * Controller to sign up a user
@@ -106,9 +107,7 @@ export const login = asyncHandler(async (req, res) => {
     logger.debug(`${transactionID} Request body validated successfully`);
 
     if (!existingUser) {
-      logger.error(
-        `${transactionID} User does not exist, so throwing error`,
-      );
+      logger.error(`${transactionID} User does not exist, so throwing error`);
 
       throw new ErrorResponse(constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
     }
@@ -126,28 +125,30 @@ export const login = asyncHandler(async (req, res) => {
       throw new ErrorResponse(constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
     }
 
-    logger.debug(
-      `${transactionID} Create JWT token to be stored as a cookie`,
-    );
+    logger.debug(`${transactionID} Create JWT token to be stored as a cookie`);
 
+    const now = Math.floor(Date.now() / 1000);
     const token = await new SignJWT({
       id: existingUser._id.toString(),
     })
       .setProtectedHeader({ alg: "HS256" })
-      .setIssuedAt()
+      .setIssuedAt(now)
+      .setNotBefore(now)
       .setExpirationTime(process.env.TOKEN_EXPIRY)
       .setIssuer(process.env.ISSUER)
+      .setSubject(existingUser._id.toString())
+      .setJti(v4())
       .sign(new TextEncoder().encode(process.env.JWT_SECRET));
 
     res.cookie(
       process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session",
-      await encryptData(token, process.env.AES_KEY),
+      await encryptData(token, process.env.AES_KEY, transactionID),
       {
         httpOnly: true,
         path: "/",
         secure: process.env.NODE_ENV === "prod",
         // sameSite: process.env.NODE_ENV === "prod" ? "none" : "strict",
-        sameSite: process.env.NODE_ENV === 'prod' ? 'none' : 'lax',
+        sameSite: process.env.NODE_ENV === "prod" ? "none" : "lax",
         maxAge: Number(process.env.TOKEN_EXPIRY[0]) * 24 * 60 * 60 * 1000,
       },
     );
@@ -194,9 +195,7 @@ export const getUserDetails = asyncHandler(async (req, res) => {
     });
 
     if (!existingUser) {
-      logger.error(
-        `${transactionID} User doesn't exist, so throwing an error`,
-      );
+      logger.error(`${transactionID} User doesn't exist, so throwing an error`);
 
       throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
     }
@@ -237,9 +236,7 @@ export const removeUser = asyncHandler(async (req, res) => {
   try {
     logger.debug(`${transactionID} Inside removeUser controller`);
 
-    logger.debug(
-      `${transactionID} Validating the ObjectID passed as params`,
-    );
+    logger.debug(`${transactionID} Validating the ObjectID passed as params`);
 
     await objectIdRequestMapper(req.params.userId);
 
@@ -323,7 +320,8 @@ export const logout = asyncHandler(async (req, res) => {
   try {
     logger.debug(`${transactionID} Inside logout controller`);
 
-    const cookieName = process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session";
+    const cookieName =
+      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session";
 
     res.clearCookie(cookieName);
 

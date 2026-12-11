@@ -49,7 +49,11 @@ export const authMiddleware = async (req, res, next) => {
     }
 
     const { payload } = await jwtVerify(
-      await decryptData(req.cookies[cookieName], process.env.AES_KEY),
+      await decryptData(
+        req.cookies[cookieName],
+        process.env.AES_KEY,
+        transactionID,
+      ),
       new TextEncoder().encode(process.env.JWT_SECRET),
       {
         issuer: process.env.ISSUER,
@@ -67,6 +71,10 @@ export const authMiddleware = async (req, res, next) => {
     logger.error(
       `${transactionID} Error occurred while verifying JWT :: ${e.message}, ${JSON.stringify(e)}`,
     );
+
+    if (e instanceof ErrorResponse) {
+      return res.send(createErrorResponse(req, res, e, 400));
+    }
 
     if (e.code === "ERR_JWT_EXPIRED") {
       logger.error(
