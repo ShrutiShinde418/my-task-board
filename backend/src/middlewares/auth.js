@@ -61,7 +61,7 @@ export const authMiddleware = async (req, res, next) => {
     );
 
     logger.debug(
-      `${transactionID} Payload decoded successfully, setting userId in res.locals`,
+      `${transactionID} Payload decoded and verified successfully, setting userId in res.locals`,
     );
 
     res.locals.userId = payload.id;

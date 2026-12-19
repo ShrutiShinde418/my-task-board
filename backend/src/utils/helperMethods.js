@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import { SignJWT } from "jose";
 import { ZodError } from "zod";
+import { v4 } from "uuid";
 import ErrorResponse from "./errorResponse.js";
 import constants from "./constants.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
@@ -137,4 +139,60 @@ export const checkIfUserExists = async (userId) => {
   }
 
   return user;
+};
+
+/**
+ * Generates a new JWT token and sets an encrypted cookie as the token.
+ *
+ * - This function generates a new JWT token with the passed userId.
+ * - JWT is signed with the JWT secret and claims are added
+ * - Token is encrypted with the AES key and set as a cookie.
+ *
+ * @function generateTokenAndSetCookie
+ * @async
+ * @param {Object} res - Express response object
+ * @param {String} userId - User's unique ID in MongoDB
+ *
+ * @throws {Error} If generating the new JWT fails, or for any other error
+ */
+export const generateTokenAndSetCookie = async (res, userId) => {
+  try {
+    const transactionID = getTransactionIdFromAsyncStore();
+
+    logger.debug(
+      `${transactionID} Generating a new JWT token and setting it as a cookie for user with ID ${userId}`,
+    );
+
+    const now = Math.floor(Date.now() / 1000);
+    const token = await new SignJWT({
+      id: userId,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt(now)
+      .setNotBefore(now)
+      .setExpirationTime(process.env.TOKEN_EXPIRY)
+      .setIssuer(process.env.ISSUER)
+      .setSubject(userId)
+      .setJti(v4())
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+
+    res.cookie(
+      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session",
+      await encryptData(token, process.env.AES_KEY, transactionID),
+      {
+        httpOnly: true,
+        path: "/",
+        secure: process.env.NODE_ENV === "prod",
+        // sameSite: process.env.NODE_ENV === "prod" ? "none" : "strict",
+        sameSite: process.env.NODE_ENV === "prod" ? "none" : "lax",
+        maxAge: Number(process.env.TOKEN_EXPIRY[0]) * 24 * 60 * 60 * 1000,
+      },
+    );
+
+    logger.debug(
+      `${transactionID} Token generated successfully and set as a cookie`,
+    );
+  } catch (error) {
+    throw error;
+  }
 };

@@ -1,8 +1,7 @@
 import bcrypt from "bcrypt";
-import { v4 } from "uuid";
-import { SignJWT } from "jose";
+import { compactVerify } from "jose";
+import { JOSEError } from "jose/errors";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
-import constants from "../utils/constants.js";
 import User from "../models/User.js";
 import { createSuccessResponse } from "../models/responseMapper.js";
 import ErrorResponse from "../utils/errorResponse.js";
@@ -10,8 +9,13 @@ import { authRequestMapper } from "../models/authRequestMapper.js";
 import { objectIdRequestMapper } from "../models/objectIdRequestMapper.js";
 import Task from "../models/Task.js";
 import Board from "../models/Board.js";
-import { encryptData } from "../utils/helperMethods.js";
+import {
+  checkIfUserExists,
+  decryptData,
+  generateTokenAndSetCookie,
+} from "../utils/helperMethods.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
+import Constants from "../utils/Constants.js";
 
 /**
  * Controller to sign up a user
@@ -45,7 +49,7 @@ export const signup = asyncHandler(async (req, res) => {
         `${transactionID} User already exists with ID ${existingUser._id}, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.USER_ALREADY_EXISTS, 423);
+      throw new ErrorResponse(Constants.USER_ALREADY_EXISTS, 423);
     }
 
     const hashedPassword = await bcrypt.hash(result.password, 12);
@@ -109,7 +113,7 @@ export const login = asyncHandler(async (req, res) => {
     if (!existingUser) {
       logger.error(`${transactionID} User does not exist, so throwing error`);
 
-      throw new ErrorResponse(constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
+      throw new ErrorResponse(Constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
     }
 
     const doesPasswordMatch = await bcrypt.compare(
@@ -122,36 +126,10 @@ export const login = asyncHandler(async (req, res) => {
         `${transactionID} Email or password doesn't match, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
+      throw new ErrorResponse(Constants.EMAIL_OR_PASSWORD_IS_INVALID, 425);
     }
 
-    logger.debug(`${transactionID} Create JWT token to be stored as a cookie`);
-
-    const now = Math.floor(Date.now() / 1000);
-    const token = await new SignJWT({
-      id: existingUser._id.toString(),
-    })
-      .setProtectedHeader({ alg: "HS256" })
-      .setIssuedAt(now)
-      .setNotBefore(now)
-      .setExpirationTime(process.env.TOKEN_EXPIRY)
-      .setIssuer(process.env.ISSUER)
-      .setSubject(existingUser._id.toString())
-      .setJti(v4())
-      .sign(new TextEncoder().encode(process.env.JWT_SECRET));
-
-    res.cookie(
-      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session",
-      await encryptData(token, process.env.AES_KEY, transactionID),
-      {
-        httpOnly: true,
-        path: "/",
-        secure: process.env.NODE_ENV === "prod",
-        // sameSite: process.env.NODE_ENV === "prod" ? "none" : "strict",
-        sameSite: process.env.NODE_ENV === "prod" ? "none" : "lax",
-        maxAge: Number(process.env.TOKEN_EXPIRY[0]) * 24 * 60 * 60 * 1000,
-      },
-    );
+    await generateTokenAndSetCookie(res, existingUser._id.toString());
 
     logger.debug(
       `${transactionID} User with id ${existingUser._id} logged in successfully`,
@@ -197,7 +175,7 @@ export const getUserDetails = asyncHandler(async (req, res) => {
     if (!existingUser) {
       logger.error(`${transactionID} User doesn't exist, so throwing an error`);
 
-      throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
+      throw new ErrorResponse(Constants.SOMETHING_WENT_WRONG, 424);
     }
 
     logger.debug(
@@ -214,6 +192,82 @@ export const getUserDetails = asyncHandler(async (req, res) => {
     );
   } catch (error) {
     throw error;
+  }
+});
+
+/**
+ * Controller to refresh user token
+ *
+ * This function verifies the user's token and generates a new one
+ *
+ * @function refreshToken
+ * @async
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * @returns {Promise<object>} Sends a JSON response with the user's board details on success
+ *
+ * @throws {Error} If signing up the user fails, the error is propagated to the error handler
+ */
+export const refreshToken = asyncHandler(async (req, res) => {
+  const transactionID = getTransactionIdFromAsyncStore();
+
+  try {
+    logger.debug(`${transactionID} Inside refresh token endpoint`);
+
+    const cookieName =
+      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session";
+
+    if (!req.cookies[cookieName]) {
+      logger.error(
+        `${transactionID} Token not passed as a cookie, throwing error`,
+      );
+
+      throw new ErrorResponse(Constants.AUTHENTICATION_FAILED, 401);
+    }
+
+    const { payload } = await compactVerify(
+      await decryptData(
+        req.cookies[cookieName],
+        process.env.AES_KEY,
+        transactionID,
+      ),
+      new TextEncoder().encode(process.env.JWT_SECRET),
+      {
+        issuer: process.env.ISSUER,
+      },
+    );
+
+    const tokenPayload = JSON.parse(new TextDecoder().decode(payload));
+    logger.debug(
+      `${transactionID} Payload verified successfully, generating new token for user with ID ${tokenPayload.id}`,
+    );
+
+    const user = await checkIfUserExists(tokenPayload.id);
+
+    await generateTokenAndSetCookie(res, tokenPayload.id);
+
+    logger.debug(
+      `${transactionID} User with id ${tokenPayload.id} logged in successfully`,
+    );
+
+    return res.send(
+      createSuccessResponse(req, res, {
+        message: `User with id ${user._id} logged in successfully`,
+        boards: user.boards,
+        lastVisitedBoard: user.lastVisitedBoard,
+        isAccountVerified: user.isAccountVerified,
+      }),
+    );
+  } catch (e) {
+    if (e instanceof JOSEError) {
+      logger.error(
+        `${transactionID} Error occurred while verifying JWT signature :: ${e.message}, ${JSON.stringify(e)}`,
+      );
+
+      throw new ErrorResponse(Constants.AUTHENTICATION_FAILED, 401);
+    }
+
+    throw e;
   }
 });
 
@@ -256,7 +310,7 @@ export const removeUser = asyncHandler(async (req, res) => {
         `${transactionID} User with ID ${req.params.userId} not found, throwing an error`,
       );
 
-      throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
+      throw new ErrorResponse(Constants.SOMETHING_WENT_WRONG, 424);
     }
 
     const boardIds = removeUser.boards.map((board) => board._id);
@@ -313,7 +367,6 @@ export const removeUser = asyncHandler(async (req, res) => {
  *
  * @throws {Error} If an unexpected error occurs during logout.
  */
-
 export const logout = asyncHandler(async (req, res) => {
   const transactionID = getTransactionIdFromAsyncStore();
 
@@ -365,7 +418,7 @@ export const updateLastVisitedBoardController = asyncHandler(
       const board = await Board.findById(boardId);
 
       if (!board) {
-        throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+        throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
       }
 
       const user = await User.findByIdAndUpdate(
@@ -377,7 +430,7 @@ export const updateLastVisitedBoardController = asyncHandler(
       );
 
       if (!user) {
-        throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
+        throw new ErrorResponse(Constants.SOMETHING_WENT_WRONG, 424);
       }
 
       return res.send(

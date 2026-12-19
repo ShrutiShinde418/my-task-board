@@ -6,6 +6,8 @@ import {
   getUserDetails,
   logout,
   updateLastVisitedBoardController,
+  refreshToken,
+  refreshToken,
 } from "../controllers/authController.js";
 import { authMiddleware } from "../middlewares/auth.js";
 import startTransaction from "../middlewares/startTransaction.js";
@@ -26,6 +28,8 @@ router.get(
 router.post("/remove/user/:userId", startTransaction, removeUser);
 
 router.post("/logout", startTransaction, authMiddleware, logout);
+
+router.post("/refresh/token", startTransaction, refreshToken);
 
 router.post(
   "/update/user",
