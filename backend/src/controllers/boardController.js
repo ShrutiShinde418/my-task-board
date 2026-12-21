@@ -1,9 +1,12 @@
 import { asyncHandler } from "../middlewares/asyncHandler.js";
 import { z } from "zod";
 import ErrorResponse from "../utils/errorResponse.js";
-import constants from "../utils/constants.js";
+import Constants from "../utils/constants.js";
 import Board from "../models/Board.js";
-import { checkIfUserExists, handleValidationErrors } from "../utils/helperMethods.js";
+import {
+  checkIfUserExists,
+  handleValidationErrors,
+} from "../utils/helperMethods.js";
 import { createSuccessResponse } from "../models/responseMapper.js";
 import { objectIdRequestMapper } from "../models/objectIdRequestMapper.js";
 import User from "../models/User.js";
@@ -29,9 +32,7 @@ export const createBoardController = asyncHandler(async (req, res) => {
   const transactionID = getTransactionIdFromAsyncStore();
 
   try {
-    logger.debug(
-      `${transactionID} Inside createBoardController controller`,
-    );
+    logger.debug(`${transactionID} Inside createBoardController controller`);
 
     logger.debug(
       `${transactionID} Verifying whether the userId in the token is present in the db`,
@@ -90,9 +91,7 @@ export const getBoardController = asyncHandler(async (req, res) => {
 
     await checkIfUserExists(res.locals.userId);
 
-    logger.debug(
-      `${transactionID} Validating the ObjectID passed as params`,
-    );
+    logger.debug(`${transactionID} Validating the ObjectID passed as params`);
 
     await objectIdRequestMapper(req.params.boardId);
 
@@ -107,7 +106,7 @@ export const getBoardController = asyncHandler(async (req, res) => {
         `${transactionID} The board with ID ${req.params.boardId} does not exist, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     logger.debug(
@@ -139,9 +138,7 @@ export const updateBoardController = asyncHandler(async (req, res) => {
   const transactionID = getTransactionIdFromAsyncStore();
 
   try {
-    logger.debug(
-      `${transactionID} Inside updateBoardController controller`,
-    );
+    logger.debug(`${transactionID} Inside updateBoardController controller`);
 
     logger.debug(
       `${transactionID} Verifying is the userId in the token is present in the db`,
@@ -171,7 +168,7 @@ export const updateBoardController = asyncHandler(async (req, res) => {
             .min(5, { error: "Description should have at least 5 characters" })
             .optional(),
         },
-        { error: constants.UNKNOWN_PARAMETERS },
+        { error: Constants.UNKNOWN_PARAMETERS },
       )
       .refine(
         (data) => {
@@ -200,7 +197,7 @@ export const updateBoardController = asyncHandler(async (req, res) => {
         `${transactionID} The board with ID ${req.params.boardId} does not exist, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     logger.debug(
@@ -232,9 +229,7 @@ export const deleteBoardController = asyncHandler(async (req, res) => {
   const transactionID = getTransactionIdFromAsyncStore();
 
   try {
-    logger.debug(
-      `${transactionID} Inside deleteBoardController controller`,
-    );
+    logger.debug(`${transactionID} Inside deleteBoardController controller`);
 
     logger.debug(
       `${transactionID} Verifying is the userId in the token is present in the db`,
@@ -242,9 +237,7 @@ export const deleteBoardController = asyncHandler(async (req, res) => {
 
     const user = await checkIfUserExists(res.locals.userId);
 
-    logger.debug(
-      `${transactionID} Validating the objectID passed as params`,
-    );
+    logger.debug(`${transactionID} Validating the objectID passed as params`);
 
     await objectIdRequestMapper(req.params.boardId);
 
@@ -255,7 +248,7 @@ export const deleteBoardController = asyncHandler(async (req, res) => {
         `${transactionID} The boardID passed in the params does not belong to the user, so throwing an error`,
       );
 
-      throw new ErrorResponse(constants.NOT_AUTHORIZED, 400);
+      throw new ErrorResponse(Constants.NOT_AUTHORIZED, 400);
     }
 
     const deletedBoard = await Board.findByIdAndDelete(req.params.boardId);
@@ -265,7 +258,7 @@ export const deleteBoardController = asyncHandler(async (req, res) => {
         `${transactionID} The board with ID ${req.params.boardId} does not exist, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     logger.debug(

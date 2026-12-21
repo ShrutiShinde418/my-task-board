@@ -3,14 +3,14 @@ import { z } from "zod";
 import Task from "../models/Task.js";
 import Board from "../models/Board.js";
 import User from "../models/User.js";
-import constants from "../utils/constants.js";
+import Constants from "../utils/constants.js";
 import ErrorResponse from "../utils/errorResponse.js";
 import { createSuccessResponse } from "../models/responseMapper.js";
 import { handleValidationErrors } from "../utils/helperMethods.js";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
 import { objectIdRequestMapper } from "../models/objectIdRequestMapper.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
-import { checkIfUserExists } from '../utils/helperMethods.js';
+import { checkIfUserExists } from "../utils/helperMethods.js";
 
 /**
  * Controller to create a new task.
@@ -76,7 +76,7 @@ export const createTaskController = asyncHandler(async (req, res) => {
               { error: "ObjectId passed is invalid" },
             ),
         },
-        { error: constants.UNKNOWN_PARAMETERS },
+        { error: Constants.UNKNOWN_PARAMETERS },
       )
       .refine(
         (data) => {
@@ -103,7 +103,7 @@ export const createTaskController = asyncHandler(async (req, res) => {
         `${transactionID} The boardId ${result.boardId} does not exists in the database, throwing error`,
       );
 
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     const newTask = await Task.create({
@@ -171,9 +171,7 @@ export const updateTaskController = asyncHandler(async (req, res) => {
 
     await checkIfUserExists(res.locals.userId);
 
-    logger.debug(
-      `${transactionID} Validating the ObjectID passed as params`,
-    );
+    logger.debug(`${transactionID} Validating the ObjectID passed as params`);
 
     await objectIdRequestMapper(req.params["taskId"]);
 
@@ -199,7 +197,7 @@ export const updateTaskController = asyncHandler(async (req, res) => {
             .optional(),
           icon: z.string().trim().optional(),
         },
-        { error: constants.UNKNOWN_PARAMETERS },
+        { error: Constants.UNKNOWN_PARAMETERS },
       )
       .refine(
         (data) => {
@@ -227,7 +225,7 @@ export const updateTaskController = asyncHandler(async (req, res) => {
     );
 
     if (!updatedTask) {
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     return res.send(createSuccessResponse(req, res, { task: updatedTask }));
@@ -265,9 +263,7 @@ export const deleteTaskController = asyncHandler(async (req, res) => {
 
     await checkIfUserExists(res.locals.userId);
 
-    logger.debug(
-      `${transactionID} Validating the ObjectID passed as params`,
-    );
+    logger.debug(`${transactionID} Validating the ObjectID passed as params`);
 
     await objectIdRequestMapper(req.params["taskId"]);
 
@@ -282,7 +278,7 @@ export const deleteTaskController = asyncHandler(async (req, res) => {
         `${transactionID} The task does not exist, so throwing error`,
       );
 
-      throw new ErrorResponse(constants.RESOURCE_DOES_NOT_EXIST, 404);
+      throw new ErrorResponse(Constants.RESOURCE_DOES_NOT_EXIST, 404);
     }
 
     logger.debug(

@@ -251,3 +251,83 @@ describe("Integration testcases for updateLastVisitedBoardController", function 
     });
   });
 });
+
+describe("Integration testcases for refresh token endpoint", function () {
+  describe("Positive testcases for refresh token endpoint", function () {
+    it("should successfully refresh a token and set the cookie", async () => {
+      const response = await request(app)
+        .post("/api/refresh/token")
+        .set("Content-Type", "application/json")
+        .set(
+          "Cookie",
+          `auth_session=e16ef5c1d3062bc7939b3a4e:4b5acadc3dad5d2c5cf3e0e9193d169c:f9eddc9afa7675c35838ba1ae36796f520697084197c21293821aa51555033fd0a9da7dc2e9bb0404399196541a4ad90904071f2522c9039e26b69ebf7c99073944855f30cc0fb1295ef54821c19bde3cce8425f1afe0452f5dba9701ec938e5b2aeb10063bea1960b8499372049fd878799c7b342a1744ab19153ad405663bdd8b61cebfe80de6b4fb346d602d38a9ff12e31ee5a05f10942b4c2499b85103d688825d507c55212c9b99811a82517f9c02ab64aeaa0f9e883e15d6c1f932c04aa5daea0cd8dac5759b06bab4d0c77c1886537ebeed29fb271c7d8325861cdb3f4e460af521edc122ea9c8d39babe4ba2368305facc49648781365f12e8d41c2b4cc7fd7c9bc298f202a7153368fc150fa9b9b98dcd97f380d57a51925244ba5868b280c6f3dca21289d6ed400d6bbd3cfd7b6ed1d95649675781a6f6c5938d444`,
+        );
+
+      assert.equal(response.status, 200);
+      assert.isNotEmpty(response.body);
+      assert.equal(response.body.success, true);
+      assert.exists(response.body.message);
+      assert.equal(
+        response.body.message,
+        `User with id 6b145f476dff2fd0ce310f62 logged in successfully`,
+      );
+      assert.exists(response.body.boards);
+      assert.isArray(response.body.boards);
+      assert.exists(response.body.lastVisitedBoard);
+      assert.exists(response.body.isAccountVerified);
+      assert.equal(response.body.isAccountVerified, false);
+    });
+  });
+
+  describe("Negative testcases for refresh token endpoint", () => {
+    it("should fail to refresh user's token when cookie is not passed", async () => {
+      const response = await request(app)
+        .post("/api/refresh/token")
+        .set("Content-Type", "application/json");
+
+      assert.equal(response.status, 400);
+      assert.isNotEmpty(response.body);
+      assert.equal(response.body.success, false);
+      assert.exists(response.body.error.message);
+      assert.equal(response.body.error.message, "Authentication failed");
+      assert.exists(response.body.error.code);
+      assert.equal(response.body.error.code, 401);
+    });
+
+    it("should fail to refresh the token for a user who does not exist", async () => {
+      const response = await request(app)
+        .post("/api/refresh/token")
+        .set("Content-Type", "application/json")
+        .set(
+          "Cookie",
+          `auth_session=9056968b3f9f54b2add89d45:3857f5447452cc1add9b2c41421a7bb0:0adaccecf8393d7edfb63ad037dd8063cc58e6c81486b1d4ec117a59fb5fbd93327e65ac5a220246d87f548ec0a282db63f867881b7afbed112aa07ed0faffd6f615627dedf562b4f3a49a6c0e2d9394748fd7dff581f58491afd7634ded819a58e1ba5700f105153a575bd4dbd1018c5cb4001c6b13a66ff6ea14496bb14f1de76d948466f81951d8aa5f2ac57f7d06b057f230027d67a0e78ce11a20f132072dde9c572d6a961c4eb2b733ca8a8843b6382d04a31dfe67c396dd7179e5c05bf09defd664115f789d2f280d0eb6981ded297f401ddddb59bcbd8806978273699ecd3738d5b66c5a0bd389f67d78af2a10173db9e706778a28d8bdf93a7ce3299c122a185f0eac213a153856bf02a8e28c381c28ff905750c3045922e1ce37e92a9bd122ba548a16ecbb5620f24efc6dad6e52c382fbd2b021d4788e666fda5294`,
+        );
+
+      assert.equal(response.status, 400);
+      assert.isNotEmpty(response.body);
+      assert.equal(response.body.success, false);
+      assert.exists(response.body.error.message);
+      assert.equal(response.body.error.message, "Something went wrong");
+      assert.exists(response.body.error.code);
+      assert.equal(response.body.error.code, 424);
+    });
+
+    it("should fail to refresh the token when the cookie passed is tampered", async () => {
+      const response = await request(app)
+        .post("/api/refresh/token")
+        .set("Content-Type", "application/json")
+        .set(
+          "Cookie",
+          `auth_session=9056968b3f9f54b2add89d45:3857f5447452cc1add9b2c41421a7bb0:0adaccecf8393d7edfb63ad037dd8063cc58e6c81486b1d4ec117a59fb5fbd93327e65ac5a220246d87f548ec0a282db63f867881b7afbed112aa07ed0faffd6f615627dedf562b4f3a49a6c0e2d9394748fd7dff581f58491afd7634ded819a58e1ba5700f105153a575bd4dbd1018c5cb4001c6b13a66ff6ea14496bb14f1de76d948466f81951d8aa5f2ac57f7d06b057f230027d67a0e78ce11a20f132072dde9c572d6a961c4eb2b733ca8a8843b6382d04a31dfe67c396dd7179e5c05bf09defd664115f789d2f280d0eb6981ded297f401ddddb59bcbd8806978273699ecd3738d5b66c5a0`,
+        );
+
+      assert.equal(response.status, 400);
+      assert.isNotEmpty(response.body);
+      assert.equal(response.body.success, false);
+      assert.exists(response.body.error.message);
+      assert.equal(response.body.error.message, "Data validation failed");
+      assert.exists(response.body.error.code);
+      assert.equal(response.body.error.code, 422);
+    });
+  });
+});

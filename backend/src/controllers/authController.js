@@ -1,5 +1,4 @@
 import bcrypt from "bcrypt";
-import { compactVerify } from "jose";
 import { JOSEError } from "jose/errors";
 import { asyncHandler } from "../middlewares/asyncHandler.js";
 import User from "../models/User.js";
@@ -11,11 +10,11 @@ import Task from "../models/Task.js";
 import Board from "../models/Board.js";
 import {
   checkIfUserExists,
-  decryptData,
   generateTokenAndSetCookie,
 } from "../utils/helperMethods.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
-import Constants from "../utils/Constants.js";
+import { verifyToken } from "../services/verifyTokenService.js";
+import Constants from "../utils/constants.js";
 
 /**
  * Controller to sign up a user
@@ -214,40 +213,22 @@ export const refreshToken = asyncHandler(async (req, res) => {
   try {
     logger.debug(`${transactionID} Inside refresh token endpoint`);
 
-    const cookieName =
-      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session";
+    const verifyTokenResult = await verifyToken(req, res, true);
 
-    if (!req.cookies[cookieName]) {
-      logger.error(
-        `${transactionID} Token not passed as a cookie, throwing error`,
-      );
-
+    if (verifyTokenResult.message === Constants.TOKEN_NOT_PASSED) {
       throw new ErrorResponse(Constants.AUTHENTICATION_FAILED, 401);
     }
 
-    const { payload } = await compactVerify(
-      await decryptData(
-        req.cookies[cookieName],
-        process.env.AES_KEY,
-        transactionID,
-      ),
-      new TextEncoder().encode(process.env.JWT_SECRET),
-      {
-        issuer: process.env.ISSUER,
-      },
+    logger.debug(
+      `${transactionID} Payload verified successfully, generating new token for user with ID ${verifyTokenResult.payload.id}`,
     );
 
-    const tokenPayload = JSON.parse(new TextDecoder().decode(payload));
-    logger.debug(
-      `${transactionID} Payload verified successfully, generating new token for user with ID ${tokenPayload.id}`,
-    );
+    const user = await checkIfUserExists(verifyTokenResult.payload.id);
 
-    const user = await checkIfUserExists(tokenPayload.id);
-
-    await generateTokenAndSetCookie(res, tokenPayload.id);
+    await generateTokenAndSetCookie(res, verifyTokenResult.payload.id);
 
     logger.debug(
-      `${transactionID} User with id ${tokenPayload.id} logged in successfully`,
+      `${transactionID} User with id ${verifyTokenResult.payload.id} logged in successfully`,
     );
 
     return res.send(

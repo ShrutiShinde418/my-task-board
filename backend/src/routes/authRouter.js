@@ -7,7 +7,6 @@ import {
   logout,
   updateLastVisitedBoardController,
   refreshToken,
-  refreshToken,
 } from "../controllers/authController.js";
 import { authMiddleware } from "../middlewares/auth.js";
 import startTransaction from "../middlewares/startTransaction.js";

@@ -3,7 +3,6 @@ import { SignJWT } from "jose";
 import { ZodError } from "zod";
 import { v4 } from "uuid";
 import ErrorResponse from "./errorResponse.js";
-import constants from "./constants.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
 import User from "../models/User.js";
 import Constants from "./constants.js";
@@ -110,7 +109,7 @@ export const handleValidationErrors = (error) => {
 
     throw new ErrorResponse(messages.join(", "), 422);
   } else {
-    throw new ErrorResponse(constants.INTERNAL_COMMUNICATION_EXCEPTION, 500);
+    throw new ErrorResponse(Constants.INTERNAL_COMMUNICATION_EXCEPTION, 500);
   }
 };
 
@@ -135,7 +134,7 @@ export const checkIfUserExists = async (userId) => {
   if (!user) {
     logger.error(`${transactionID} User does not exist, so throwing error`);
 
-    throw new ErrorResponse(constants.SOMETHING_WENT_WRONG, 424);
+    throw new ErrorResponse(Constants.SOMETHING_WENT_WRONG, 424);
   }
 
   return user;

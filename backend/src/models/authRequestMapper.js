@@ -1,8 +1,7 @@
 import { z } from "zod";
-import constants from "../utils/constants.js";
+import Constants from "../utils/constants.js";
 import { handleValidationErrors } from "../utils/helperMethods.js";
 import { getTransactionIdFromAsyncStore } from "../middlewares/startTransaction.js";
-
 
 /**
  * Request Mapper for signup and login controllers
@@ -38,7 +37,7 @@ export const authRequestMapper = async (req) => {
             },
           ),
       },
-      { error: constants.UNKNOWN_PARAMETERS },
+      { error: Constants.UNKNOWN_PARAMETERS },
     );
 
     return await schema.parseAsync(req.body);

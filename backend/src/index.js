@@ -14,7 +14,7 @@ import taskRouter from "./routes/taskRouter.js";
 import authRouter from "./routes/authRouter.js";
 import setupLogger from "./utils/logger.js";
 import ErrorResponse from "./utils/errorResponse.js";
-import constants from "./utils/constants.js";
+import Constants from "./utils/constants.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,7 +36,7 @@ const limiter = rateLimit({
   legacyHeaders: false,
   ipv6Subnet: 52,
   handler: () => {
-    throw new ErrorResponse(constants.TOO_MANY_REQUESTS, 429);
+    throw new ErrorResponse(Constants.TOO_MANY_REQUESTS, 429);
   },
 });
 

@@ -1,10 +1,8 @@
-import { jwtVerify } from "jose";
 import { createErrorResponse } from "../models/responseMapper.js";
 import ErrorResponse from "../utils/errorResponse.js";
 import Constants from "../utils/constants.js";
-import { decryptData } from "../utils/helperMethods.js";
-
 import { getTransactionIdFromAsyncStore } from "./startTransaction.js";
+import { verifyToken } from "../services/verifyTokenService.js";
 
 /**
  * Authentication middleware to verify JWT from cookies.
@@ -20,7 +18,7 @@ import { getTransactionIdFromAsyncStore } from "./startTransaction.js";
  * @param {import('express').Response} res - Express response object.
  * @param {import('express').NextFunction} next - Express next middleware function.
  *
- * @returns {Promise<void>} Sends an error response or calls `next()`.
+ * @returns {Promise<e.Response<any, Record<string, any>>>} Sends an error response or calls `next()`.
  *
  * @throws {Error} When JWT verification fails due to unexpected errors.
  */
@@ -30,14 +28,9 @@ export const authMiddleware = async (req, res, next) => {
   try {
     logger.debug(`${transactionID} Inside authMiddleware`);
 
-    const cookieName =
-      process.env.NODE_ENV === "prod" ? "__Host-session_id" : "auth_session";
+    const verifyTokenResult = await verifyToken(req, res);
 
-    if (!req.cookies[cookieName]) {
-      logger.error(
-        `${transactionID} Token not passed as a cookie, throwing error`,
-      );
-
+    if (verifyTokenResult.message === Constants.TOKEN_NOT_PASSED) {
       return res.send(
         createErrorResponse(
           req,
@@ -48,23 +41,11 @@ export const authMiddleware = async (req, res, next) => {
       );
     }
 
-    const { payload } = await jwtVerify(
-      await decryptData(
-        req.cookies[cookieName],
-        process.env.AES_KEY,
-        transactionID,
-      ),
-      new TextEncoder().encode(process.env.JWT_SECRET),
-      {
-        issuer: process.env.ISSUER,
-      },
-    );
-
     logger.debug(
-      `${transactionID} Payload decoded and verified successfully, setting userId in res.locals`,
+      `${transactionID} Payload decoded successfully, setting userId in res.locals`,
     );
 
-    res.locals.userId = payload.id;
+    res.locals.userId = verifyTokenResult.payload.id;
 
     next();
   } catch (e) {
